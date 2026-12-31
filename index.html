@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Week 3">
+<title>Week 3 Resistance Tracker</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:12px 12px 36px;background:#090d16;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-weight:700}
+  .top{position:sticky;top:0;z-index:10;background:#090d16;padding:8px 0 10px;border-bottom:1px solid #334155}
+  .stats{color:#38bdf8;font-size:18px;text-align:center;margin-bottom:8px;letter-spacing:.2px}
+  .timer-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .readout{font-size:26px;color:#facc15;min-width:74px;font-variant-numeric:tabular-nums}
+  .readout.done{color:#22c55e}
+  .tbtns{display:flex;gap:5px;flex:1;justify-content:flex-end;flex-wrap:wrap}
+  button{font:inherit;color:#fff;border:1px solid #334155;background:#1e293b;border-radius:10px;padding:9px 10px;font-size:14px;cursor:pointer}
+  button:active{transform:scale(.97)}
+  .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:12px 0 6px}
+  .day-btn{padding:10px 2px;font-size:13px;text-align:center}
+  .day-btn.active{background:#2563eb;border-color:#3b82f6}
+  .day-head{display:flex;align-items:center;justify-content:space-between;margin:8px 2px 10px}
+  .day-title{font-size:18px}
+  .reset-btn{font-size:12px;padding:6px 10px;color:#cbd5e1}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:12px;margin-bottom:10px}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .ex-name{font-size:16px;line-height:1.25}
+  .badge{background:#0f172a;border:1px solid #334155;color:#facc15;border-radius:999px;padding:4px 9px;font-size:12px;white-space:nowrap}
+  .set-row{display:grid;grid-template-columns:auto 1fr 1fr auto;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #334155}
+  .set-num{font-size:12px;color:#94a3b8;min-width:22px}
+  .stepper{display:flex;align-items:center;justify-content:space-between;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:2px}
+  .stepper button{border:0;background:transparent;padding:8px 10px;font-size:16px}
+  .stepper span{font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+  .log-btn{background:#166534;border-color:#22c55e;padding:9px 10px;font-size:13px;white-space:nowrap}
+  .log-btn.logged{background:#16a34a;border-color:#4ade80}
+  .rest-card{text-align:center;padding:28px 16px;font-size:16px;line-height:1.45}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="stats" id="stats">0/0 sets • 0 lb</div>
+  <div class="timer-row">
+    <div class="readout" id="readout">0:00</div>
+    <div class="tbtns">
+      <button onclick="startTimer(60)">60s</button>
+      <button onclick="startTimer(90)">90s</button>
+      <button onclick="startTimer(120)">2m</button>
+      <button onclick="startTimer(180)">3m</button>
+      <button onclick="stopTimer()">Stop</button>
+    </div>
+  </div>
+</div>
+<div class="days" id="days"></div>
+<div class="day-head">
+  <div class="day-title" id="dayTitle"></div>
+  <button class="reset-btn" id="resetBtn" onclick="resetDay()">Reset Day</button>
+</div>
+<div id="list"></div>
+<script>
+const RAW = `
+D1|Day 1 — Back & Biceps
+Wide grip pull-ups / chin-ups (3x failure)|90s|0x15,0x13,0x12
+Dumbbell rows|2m|85x8,85x8,85x6,85x6
+One-arm lat pulldowns|90s|60x8,60x8,60x6
+Dumbbell shrugs|60s|80x10,80x8,80x8,80x6
+Hammer curls|60s|50x8,50x6,50x6
+Curl 'n' press|90s|50x8,50x8,50x6
+D2|Day 2 — Chest & Triceps (Peak Heavy Push)
+Incline dumbbell press|2m|85x8,85x8,85x6,85x6
+Incline barbell press|2m|175x8,175x8,175x6
+Incline flyes|90s|45x10,45x8,45x8
+Side lateral raises|60s|45x12,45x10,45x8,45x8
+Front raises|60s|45x10,45x10,45x8
+Face pulls|60s|85x12,85x12,85x12
+D3|Day 3 — Legs & Core (Peak Lower Body Power)
+Barbell squats|3m|265x8,265x8,265x6,265x6
+Deadlifts|3m|250x8,250x8,250x8,250x8
+Goblet squats|2m|100x10,100x10,100x8
+Toe touches|60s|50x15,50x15,50x15
+Axe chops (per side)|60s|70x10,70x10,70x10
+Walking lunges (4x failure)|90s|0x12,0x12,0x12,0x12
+D4|Day 4 — Rest
+D5|Day 5 — Back & Biceps (Peak Volume Pull)
+Bodyweight pull-ups (underhand grip)|90s|0x8,0x8,0x6,0x6
+Seated cable rows|2m|130x8,130x8,130x6
+Straight-arm cable pull-downs|90s|60x10,60x8,60x8
+Concentration curls (per arm)|60s|45x8,45x8,45x8
+Bicep curls|60s|45x8,45x8,45x8
+D6|Day 6 — Chest & Triceps (Peak Volume Push)
+Flat bench press|2m|185x8,185x8,185x6,185x6
+Flat dumbbell chest press|2m|85x8,85x8,85x6
+Cable crossovers / chest flyes|90s|165x10,165x8,165x8
+Overhead dumbbell tricep extension|60s|80x10,80x8,80x8,80x6
+Tricep rope pushdowns|60s|95x8,95x8,95x6
+D7|Day 7 — Legs & Core (Peak Lower Body Volume)
+Leg press|3m|450x8,450x8,450x6,450x6
+Romanian deadlifts|3m|260x8,260x8,260x8
+Leg curls|90s|110x10,110x8,110x8
+Plank (3x failure)|60s|0x1,0x1,0x1
+Russian twists (3x failure)|60s|0x20,0x15,0x10
+`.trim();
+
+const PLAN = [];
+RAW.split("\n").forEach(line => {
+  const parts = line.split("|");
+  if (parts.length === 2) {
+    PLAN.push({ label: parts[0], title: parts[1], ex: [] });
+  } else if (parts.length === 3) {
+    const sets = parts[2].split(",").map(pair => {
+      const wr = pair.split("x");
+      return { w: Number(wr[0]), r: Number(wr[1]) };
+    });
+    PLAN[PLAN.length - 1].ex.push({ name: parts[0], rest: parts[1], sets: sets });
+  }
+});
+
+const KEY = "wk3_tracker_v1";
+function defaultState(){
+  return {
+    day: 0,
+    data: PLAN.map(d => d.ex.map(e => e.sets.map(s => ({ w: s.w, r: s.r, done: false }))))
+  };
+}
+let state = defaultState();
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && saved.data && saved.data.length === 7) state = saved;
+} catch(e){}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+let timerInt = null, timerEnd = 0;
+function fmt(s){ return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
+function startTimer(sec){
+  clearInterval(timerInt);
+  const r = document.getElementById("readout");
+  r.classList.remove("done");
+  timerEnd = Date.now() + sec * 1000;
+  r.textContent = fmt(sec);
+  timerInt = setInterval(() => {
+    const left = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+    r.textContent = fmt(left);
+    if (left <= 0) { clearInterval(timerInt); r.classList.add("done"); }
+  }, 250);
+}
+function stopTimer(){
+  clearInterval(timerInt);
+  const r = document.getElementById("readout");
+  r.classList.remove("done");
+  r.textContent = "0:00";
+}
+function resetDay(){
+  state.data[state.day] = PLAN[state.day].ex.map(e => e.sets.map(s => ({ w: s.w, r: s.r, done: false })));
+  save(); render();
+}
+function render(){
+  const d = PLAN[state.day];
+  const dayData = state.data[state.day];
+  let total = 0, done = 0, lbs = 0;
+  dayData.forEach(ex => ex.forEach(s => {
+    total++;
+    if (s.done) { done++; lbs += s.w * s.r; }
+  }));
+  document.getElementById("stats").textContent = done + "/" + total + " sets • " + lbs.toLocaleString() + " lb";
+  document.getElementById("dayTitle").textContent = d.title;
+  document.getElementById("resetBtn").style.display = d.ex.length ? "inline-block" : "none";
+  const days = document.getElementById("days");
+  days.replaceChildren();
+  PLAN.forEach((p, i) => {
+    const b = el("button", "day-btn" + (i === state.day ? " active" : ""), p.label);
+    b.onclick = () => { state.day = i; save(); render(); };
+    days.appendChild(b);
+  });
+  const list = document.getElementById("list");
+  list.replaceChildren();
+  if (!d.ex.length) {
+    list.appendChild(el("div", "card rest-card", "Active recovery day — hydrate, stretch, and get your walk in."));
+    return;
+  }
+  d.ex.forEach((ex, ei) => {
+    const card = el("div", "card");
+    const head = el("div", "card-head");
+    head.appendChild(el("div", "ex-name", ex.name));
+    head.appendChild(el("span", "badge", "Rest: " + ex.rest));
+    card.appendChild(head);
+    dayData[ei].forEach((s, si) => {
+      const row = el("div", "set-row");
+      row.appendChild(el("div", "set-num", "#" + (si + 1)));
+      const ws = el("div", "stepper");
+      const wm = el("button", "", "-");
+      wm.onclick = () => { s.w = Math.max(0, s.w - 5); save(); render(); };
+      const wp = el("button", "", "+");
+      wp.onclick = () => { s.w += 5; save(); render(); };
+      ws.append(wm, el("span", "", s.w + " lb"), wp);
+      const rs = el("div", "stepper");
+      const rm = el("button", "", "-");
+      rm.onclick = () => { s.r = Math.max(0, s.r - 1); save(); render(); };
+      const rp = el("button", "", "+");
+      rp.onclick = () => { s.r += 1; save(); render(); };
+      rs.append(rm, el("span", "", String(s.r)), rp);
+      const lb = el("button", "log-btn" + (s.done ? " logged" : ""), s.done ? "✓ Logged" : "✓ Log Set");
+      lb.onclick = () => { s.done = !s.done; save(); render(); };
+      row.append(ws, rs, lb);
+      card.appendChild(row);
+    });
+    list.appendChild(card);
+  });
+}
+render();
+</script>
+</body>
+</html>
